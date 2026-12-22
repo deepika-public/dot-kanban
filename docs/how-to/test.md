@@ -61,11 +61,15 @@ premier plan, et vérifie, en relisant les fichiers sur le disque après chaque 
 - les erreurs du bloc, les groupes par personne, un glisser entre groupes, CRLF gardé ;
 - une note modifiée hors d'Obsidian ; une modification dans l'éditeur suivie par le tableau
   avant l'enregistrement de la note ; un glisser dans une bande de priorité ; la recherche ;
-  un clic qui ne fait que sélectionner, **Ouvrir la note à côté** curseur sur la tâche, puis
-  un clic qui y montre une autre tâche, `Ctrl`+clic qui réutilise le même onglet ; la
+  la recherche qui garde le focus pendant la frappe après la sélection d'une carte ; un clic
+  qui ouvre la note à côté, curseur sur la tâche, le focus restant au tableau, puis un clic
+  qui y montre une autre tâche, `Ctrl`+clic et **Ouvrir la note à côté** dans le même
+  onglet ; un groupe d'onglets déjà ouvert à côté, où la note s'ajoute en dernier onglet
+  puis est réaffichée ; le groupe à droite préféré à celui de gauche, pris à défaut ;
+  une note ouverte dans une autre fenêtre, laissée de côté ; la
   barre de défilement au-dessus d'un tableau large, absente d'un tableau étroit ;
   pas de bouton **Ajouter** sans `add to` ; **Ajouter** avec la fenêtre de Tasks (annulée, puis remplie), sans
-  Tasks, puis **Annuler** ; une note renommée dont les cartes restent modifiables.
+  Tasks, la note ouverte à côté sur la nouvelle tâche, puis **Annuler**, puis `| top` ; une note renommée dont les cartes restent modifiables.
 
 Tasks vient de `TASKS_DIR` (un dossier avec `main.js`, `manifest.json`, `styles.css`) si la
 variable est définie, sinon de sa release GitHub, téléchargée une fois dans

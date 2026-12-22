@@ -202,4 +202,15 @@ describe("add to", () => {
     expect(q.addTo).toBeNull();
     expect(q.filters.map((f) => f.text)).toEqual(["add includes x"]);
   });
+
+  it("writes at the end, or at the top with | top", () => {
+    expect(parseQuery("add to Inbox").addAt).toBe("bottom");
+    const top = parseQuery("add to Inbox/New | TOP");
+    expect(top.errors).toEqual([]);
+    expect(top).toMatchObject({ addTo: "Inbox/New.md", addAt: "top" });
+    expect(parseQuery("add to Inbox | top | bottom").addAt).toBe("bottom");
+    const bad = parseQuery("add to Inbox | first");
+    expect(bad.errors.map((e) => e.line)).toEqual([1]);
+    expect(bad.addTo).toBeNull();
+  });
 });

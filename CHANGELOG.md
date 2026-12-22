@@ -7,6 +7,28 @@ d'une version devient le texte de sa release, sur GitLab et sur GitHub.
 
 ## [Non publié]
 
+### Ajouté
+
+- **Ajouter en haut de la note** : `add to Projets/Inbox.md | top` écrit les nouvelles
+  tâches juste avant la première tâche de la note, au lieu de la fin (`| bottom`, le
+  défaut).
+- **Ajouter montre la tâche créée** : la note s'ouvre à côté du tableau, curseur sur la
+  nouvelle tâche, comme après un clic sur sa carte.
+
+### Modifié
+
+- **Un clic sur une carte ouvre sa note à côté du tableau**, curseur sur la tâche, le focus
+  restant sur le tableau : plus besoin de `Ctrl`/`Cmd`+clic.
+- **Les onglets déjà ouverts à côté du tableau sont réutilisés** : si la note y est déjà
+  ouverte, son onglet est affiché ; sinon elle s'ajoute en dernier onglet du groupe
+  d'onglets voisin, sans rien remplacer. Un nouveau panneau ne s'ouvre que s'il n'y a aucun
+  groupe d'onglets à côté.
+
+### Corrigé
+
+- **Recherche fluide** : une carte sélectionnée reprenait le focus à chaque mise à jour du
+  tableau pendant la frappe, et des caractères tapés dans la recherche étaient perdus.
+
 ## [0.10.1] - 2026-11-27
 
 ### Corrigé
