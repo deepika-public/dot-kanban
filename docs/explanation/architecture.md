@@ -106,9 +106,14 @@ lui-même important.
 
 ## Ouvrir une note à côté
 
-**Ouvrir la note à côté** (ou `Ctrl`/`Cmd`+clic) partage le panneau du tableau
-(`getLeaf("split")`) et y ouvre la note, curseur sur la tâche ; le tableau reste en vue.
-Tant que cet onglet reste ouvert, il est réutilisé, et un simple clic sur une carte y montre
-sa tâche sans prendre le focus au tableau.
+Un clic sur une carte, **Ouvrir la note à côté** ou **Ajouter** ouvrent la note dans un
+onglet à côté du tableau, curseur sur la tâche ; le tableau reste en vue. Seuls comptent les
+groupes d'onglets de la fenêtre du tableau autres que le sien, barres latérales exclues :
+une note ouverte dans une autre fenêtre ne compte pas, et cette fenêtre n'est pas touchée.
+Les groupes à droite du tableau passent d'abord, le plus proche en tête, puis les autres,
+du plus proche au plus loin. Un onglet qui montre déjà la note est affiché ; sinon
+un onglet est ajouté en dernier au premier groupe (`createLeafInParent`) ; sans autre
+groupe, le panneau du tableau se partage (`getLeaf("split")`). Rien n'est remplacé. Un clic et **Ajouter** rendent ensuite le focus au tableau, sur la
+carte sélectionnée ; le menu et `Entrée` le donnent à la note.
 
 Quand quelque chose ne va pas : [dépanner](../how-to/troubleshoot.md).

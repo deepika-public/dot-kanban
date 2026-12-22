@@ -58,11 +58,11 @@ Le tableau prend toute la largeur du panneau de la note. Les colonnes ont une la
 minimale (`width`, 240 px par défaut) : quand elles ne tiennent pas, le tableau défile
 horizontalement. Réduire `width`, ou élargir le panneau.
 
-## Un clic sur une carte n'ouvre pas la note
+## Les onglets s'accumulent à côté du tableau
 
-Voulu : un clic sélectionne la carte. Pour ouvrir la note : clic droit → **Ouvrir la note à
-côté**, ou `Ctrl`/`Cmd`+clic. Ensuite, tant que cette note reste ouverte
-à côté, un simple clic sur une carte y montre sa tâche.
+Voulu : un clic sur une carte affiche sa note à côté du tableau, dans l'onglet qui la
+montre déjà, sinon dans un nouvel onglet ajouté en dernier ; aucun onglet n'est remplacé.
+Fermer ceux dont on n'a plus besoin.
 
 ## Où est le bouton `</>` du bloc ?
 

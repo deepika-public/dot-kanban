@@ -84,10 +84,12 @@ export interface Query {
   columnsBy: string | null;
   size: CardSize;
   /**
-   * `add to`: the note the « Add » button writes new tasks at the end of, its path in the
-   * vault with `.md`. Null: the board has no « Add » button.
+   * `add to`: the note the « Add » button writes new tasks in, its path in the vault with
+   * `.md`. Null: the board has no « Add » button.
    */
   addTo: string | null;
+  /** `add to … | top`: new tasks go before the note's first task; `bottom`, at its end. */
+  addAt: "top" | "bottom";
   /**
    * `path root`: the folder the cards' paths are shown from, its segments without the
    * surrounding `/`, in NFC. Null to show the path in the vault. Display only.
@@ -446,6 +448,7 @@ export function parseQuery(source: string): Query {
     columnsBy: null,
     size: "medium",
     addTo: null,
+    addAt: "bottom",
     pathRoot: null,
     errors: [],
   };
@@ -507,7 +510,15 @@ export function parseQuery(source: string): Query {
           // `add to …` names the note of the « Add » button; any other `add …` is a filter.
           const to = rest.match(/^to(?:\s+(.*))?$/i);
           if (!to) return void query.filters.push(parseFilter(line));
-          query.addTo = notePath(to[1] ?? "") ?? fail(t("badAddTo"));
+          const [note, ...options] = (to[1] ?? "").split("|").map((s) => s.trim());
+          let at: Query["addAt"] = "bottom";
+          for (const option of options) {
+            const word = option.toLowerCase();
+            if (word !== "top" && word !== "bottom") fail(t("badAddAt", { text: option }));
+            at = word as Query["addAt"];
+          }
+          query.addTo = notePath(note) ?? fail(t("badAddTo"));
+          query.addAt = at;
           return;
         }
         case "path": {

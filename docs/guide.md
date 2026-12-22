@@ -65,7 +65,7 @@ width 220px
 | `group by x` | une rangée par valeur : un champ (`owner`…), `priority`, `note`, `heading` ; `\| order reverse` ou `\| order a, b` pour l'ordre des rangées | aucun ; rangées en ordre alphanumérique |
 | `show` / `hide` | éléments des cartes | `priority, due, subtasks, owner, path` |
 | `width` | largeur minimale d'une colonne ; une colonne seule mesure exactement `width` | `240px` |
-| `add to Dossier/Note.md` | la note à la fin de laquelle **Ajouter** écrit les nouvelles tâches (`.md` facultatif) | pas de bouton **Ajouter** |
+| `add to Dossier/Note.md` | la note à la fin de laquelle **Ajouter** écrit les nouvelles tâches (`.md` facultatif) ; `\| top` : avant sa première tâche | pas de bouton **Ajouter** |
 | `size small` · `medium` · `large` | une ligne par carte, plus ce que `show` nomme ; la carte habituelle ; la carte et ses sous-tâches | `medium` |
 | `cards notes` + `columns by statut` | une carte par note, dans la colonne de sa propriété `statut` (`column "en cours" Maintenant`) ; glisser réécrit la propriété | une carte par tâche |
 | `path root dossier` | chemins affichés à partir de ce dossier (`path root Projets` : `Site.md`) ; les filtres gardent le chemin complet | chemin dans le vault |
@@ -136,13 +136,12 @@ suggestion (« vouliez-vous dire `column` ? ») ; le reste s'applique.
 | Glisser une carte de note | la propriété de la colonne (`statut: livré`), ou du groupe, dans les propriétés de la note |
 | Glisser vers le haut ou le bas | dans une colonne triée par priorité, des bandes 🔺 … ⏬ apparaissent : déposer dans une bande écrit sa priorité (annoncée par l'emplacement) ; possible en changeant aussi de colonne |
 | Clic sur la coche | `[x]` et ✅ ; depuis `[x]`, retour à `[ ]` |
-| Clic sur la carte | la sélectionne ; si une note est ouverte à côté, y montre sa tâche |
-| `Ctrl`/`Cmd`+clic | ouvre la note à côté du tableau, curseur sur la tâche |
+| Clic sur la carte | la sélectionne et ouvre sa note à côté du tableau, curseur sur la tâche, le focus restant sur le tableau ; un onglet à côté qui montre déjà la note est réutilisé, sinon elle s'ajoute en dernier onglet du groupe voisin |
 | Clic droit, ou `⋯` | Déplacer vers… · Priorité · Échéance (aujourd'hui, demain, dans une semaine, retirer) · Éditer avec Tasks · Ouvrir la note à côté |
 | **Annuler** dans la notification, ou `Ctrl+Z` | défait la dernière écriture, si la ligne n'a pas changé depuis |
 | Clavier | flèches entre cartes ; `Espace` prend, `←` `→` choisissent, `Espace` dépose, `Échap` renonce ; `Entrée` ouvre |
 | Toucher | appui long pour prendre une carte |
-| Barre d'outils | rechercher, choisir une personne, changer de groupement ; **Ajouter** une tâche à la fin de la note nommée par `add to` (fenêtre de Tasks s'il est là ; pas de bouton sans cette ligne) ; `</>` ouvre le bloc en édition |
+| Barre d'outils | rechercher, choisir une personne, changer de groupement ; **Ajouter** une tâche à la fin de la note nommée par `add to`, ou en haut avec `| top` (fenêtre de Tasks s'il est là ; la note s'ouvre ensuite à côté, sur la tâche ; pas de bouton sans cette ligne) ; `</>` ouvre le bloc en édition |
 
 Rien n'est écrit si la tâche a changé depuis que le tableau l'a lue : une notification le
 dit. Une tâche 🔁 qui passe à `[x]` est confiée à Tasks, qui écrit l'occurrence suivante ;
