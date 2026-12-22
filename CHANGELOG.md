@@ -7,6 +7,8 @@ d'une version devient le texte de sa release, sur GitLab et sur GitHub.
 
 ## [Non publié]
 
+## [0.11.0] - 2026-12-22
+
 ### Ajouté
 
 - **Ajouter en haut de la note** : `add to Projets/Inbox.md | top` écrit les nouvelles
@@ -234,7 +236,8 @@ Publiées avant le dépôt actuel : leurs dates n'ont pas été conservées.
 
 - Version d'origine, dans le dépôt `obsidian_features` (`deepika-kanban/`).
 
-[Non publié]: https://gitlab.com/deepika-public/deepika-obsidian-toolbox/dot-kanban/-/compare/0.10.1...main
+[Non publié]: https://gitlab.com/deepika-public/deepika-obsidian-toolbox/dot-kanban/-/compare/0.11.0...main
+[0.11.0]: https://gitlab.com/deepika-public/deepika-obsidian-toolbox/dot-kanban/-/releases/0.11.0
 [0.10.1]: https://gitlab.com/deepika-public/deepika-obsidian-toolbox/dot-kanban/-/releases/0.10.1
 [0.10.0]: https://gitlab.com/deepika-public/deepika-obsidian-toolbox/dot-kanban/-/releases/0.10.0
 [0.9.0]: https://gitlab.com/deepika-public/deepika-obsidian-toolbox/dot-kanban/-/releases/0.9.0
