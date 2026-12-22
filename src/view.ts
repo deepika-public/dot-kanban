@@ -16,6 +16,8 @@ import {
   type MarkdownPostProcessorContext,
   type MenuItem,
   type WorkspaceLeaf,
+  type WorkspaceParent,
+  type WorkspaceSplit,
 } from "obsidian";
 import { compareTasks, laneEdit, laneValues, layoutBoard, type BoardModel, type Lane, type Toolbar } from "./board";
 import { fieldValues, type Child, type Task } from "./collect";
@@ -33,6 +35,7 @@ import {
   fieldKey,
   locateTask,
   parseLine,
+  prependTask,
   PRIORITIES,
   priorityByLevel,
   type Priority,
@@ -51,6 +54,7 @@ import {
 import { TaskIndex } from "./vault";
 
 const REFRESH_DELAY = 200;
+const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 /** After a keystroke or a click in an open note. */
 const LIVE_DELAY = 50;
 /** After a keystroke in the search. */
@@ -97,9 +101,6 @@ interface Shell {
  * re-creates a block scrolled far away; the board comes back as it was left.
  */
 const memory = new Map<string, { toolbar: Toolbar; collapsed: Set<string>; drawn: Map<string, number> }>();
-
-/** Where dot-kanban last opened a note, shared by the boards: a click on a card follows there. */
-let opened: WorkspaceLeaf | null = null;
 
 /** Initials of a name: `Alice` → `A`, `Jean Dupont` → `JD`. */
 const initials = (name: string) =>
@@ -276,7 +277,8 @@ export class TikBoard extends MarkdownRenderChild {
     // « Add » is there when the block names the note new tasks go to (`add to`).
     const addPath = this.addPath();
     if (addPath) {
-      const add = bar.createEl("button", { cls: "dot-kanban-chip dot-kanban-add", attr: { "aria-label": t("addLabel", { path: addPath }) } });
+      const label = t(this.query.addAt === "top" ? "addLabelTop" : "addLabel", { path: addPath });
+      const add = bar.createEl("button", { cls: "dot-kanban-chip dot-kanban-add", attr: { "aria-label": label } });
       setIcon(add.createSpan({ cls: "dot-kanban-add-icon" }), "plus");
       add.createSpan({ text: t("add") });
       add.onclick = () => void this.addTask();
@@ -440,11 +442,12 @@ export class TikBoard extends MarkdownRenderChild {
       shell.summary.appendText(" · ");
       const hidden = shell.summary.createEl("button", { cls: "dot-kanban-link", text: model.hidden.length === 1 ? t("hiddenOne") : t("hidden", { n: model.hidden.length }) });
       hidden.onclick = () =>
-        new HiddenModal(this.app, model.hidden, (task) => this.shownPath(task), (task) => void this.openTask(task, "side")).open();
+        new HiddenModal(this.app, model.hidden, (task) => this.shownPath(task), (task) => void this.openTask(task, true)).open();
     }
 
     const left = shell.scroller.scrollLeft;
-    const hadFocus = this.containerEl.contains(document.activeElement);
+    // Only a card's focus is given back: the search keeps the focus while typing in it.
+    const hadFocus = shell.board.contains(document.activeElement);
     if (this.rendered) this.removeChild(this.rendered);
     this.rendered = this.addChild(new Component());
     const board = shell.board;
@@ -702,12 +705,9 @@ export class TikBoard extends MarkdownRenderChild {
       } else if (link.hasClass("tag")) e.preventDefault();
       return;
     }
-    // A click selects the card, and shows its task in the tab alongside if one is open;
-    // Ctrl/Cmd-click opens that tab.
-    if (Keymap.isModEvent(e)) return void this.openTask(task, "side");
-    this.focus(task.id);
-    const follow = this.openedLeaf();
-    if (follow) void this.openTask(task, follow);
+    // A click selects the card and shows its task in the tab alongside, the focus kept on
+    // the board.
+    void this.openTask(task, false);
   }
 
   private cardMenu(task: Task, e: MouseEvent) {
@@ -733,7 +733,7 @@ export class TikBoard extends MarkdownRenderChild {
     });
     if (task.kind === "note") {
       menu.addSeparator();
-      menu.addItem((item) => item.setTitle(t("openNote")).setIcon("columns-2").onClick(() => void this.openTask(task, "side")));
+      menu.addItem((item) => item.setTitle(t("openNote")).setIcon("columns-2").onClick(() => void this.openTask(task, true)));
       return void menu.showAtMouseEvent(e);
     }
     sub(t("priority"), "signal", (m) => {
@@ -767,7 +767,7 @@ export class TikBoard extends MarkdownRenderChild {
           }),
       );
     }
-    menu.addItem((item) => item.setTitle(t("openNote")).setIcon("columns-2").onClick(() => void this.openTask(task, "side")));
+    menu.addItem((item) => item.setTitle(t("openNote")).setIcon("columns-2").onClick(() => void this.openTask(task, true)));
     menu.showAtMouseEvent(e);
   }
 
@@ -923,7 +923,7 @@ export class TikBoard extends MarkdownRenderChild {
     }
     if (e.key === "Enter") {
       e.preventDefault();
-      void this.openTask(task, "side");
+      void this.openTask(task, true);
     } else if (e.key === " ") {
       e.preventDefault();
       this.lifted = { id: task.id, column };
@@ -967,43 +967,84 @@ export class TikBoard extends MarkdownRenderChild {
     return file instanceof TFile ? file : null;
   }
 
-  /** Opens the task's note, cursor on the task: in the right sidebar, opened if folded, or in a new tab. */
   /**
-   * Opens the task's note, cursor on the task: in a tab alongside the board (`side`, the
-   * same one each time while it stays open), or in a given leaf keeping the focus on the
-   * board.
+   * Opens the task's note, cursor on the task, in the tab alongside the board. `focus`: the
+   * focus goes to that tab (menu, Enter); without it, it stays on the board (a click).
    */
-  private async openTask(task: Task, where: "side" | WorkspaceLeaf) {
+  private async openTask(task: Task, focus: boolean) {
     this.focus(task.id);
     const file = this.fileAt(task.path);
     if (!file) return void new Notice(t("missingFile", { path: task.path }));
     const lines = task.kind === "note" ? [] : (await this.app.vault.cachedRead(file)).split("\n").map((l) => l.replace(/\r$/, ""));
     const line = task.kind === "note" ? null : locateTask(lines, { line: task.line, text: task.text });
-    const follow = typeof where !== "string";
-    const leaf = follow ? where : this.sideLeaf();
-    await leaf.openFile(file, { active: !follow, eState: line === null ? undefined : { line } });
-    if (!follow) await this.app.workspace.revealLeaf(leaf);
-    if (line !== null && leaf.view instanceof MarkdownView) leaf.view.editor.setCursor({ line, ch: 0 });
-    opened = leaf;
+    await this.openAlongside(file, line, focus);
   }
 
-  /** The tab alongside the board: the one dot-kanban opened before if still there, else a new split. */
-  private sideLeaf(): WorkspaceLeaf {
+  /**
+   * Opens `file` in a tab alongside the board, cursor on `line` if given, and shows that tab.
+   * `text`: the line just written there, awaited in an editor that showed the note before.
+   */
+  private async openAlongside(file: TFile, line: number | null, focus: boolean, text?: string) {
     const ws = this.app.workspace;
-    if (opened && this.isOpen(opened) && opened.getRoot() === ws.rootSplit) return opened;
-    const board = ws.getLeavesOfType("markdown").find((l) => l.view.containerEl.contains(this.containerEl));
+    const leaf = this.sideLeaf(file);
+    await leaf.openFile(file, { active: focus, eState: line === null ? undefined : { line } });
+    await ws.revealLeaf(leaf);
+    if (line !== null && leaf.view instanceof MarkdownView) {
+      const editor = leaf.view.editor;
+      for (let tries = 0; text !== undefined && editor.getLine(line) !== text && tries < 20; tries++) await sleep(50);
+      editor.setCursor({ line, ch: 0 });
+      leaf.setEphemeralState({ line });
+    }
+    if (focus) return ws.setActiveLeaf(leaf, { focus: true });
+    // Showing the tab takes the focus: it goes back to the board, on the selected card.
+    const board = this.boardLeaf();
+    if (board && board !== leaf) ws.setActiveLeaf(board, { focus: true });
+    if (this.focused) this.cardEl(this.focused)?.focus({ preventScroll: true });
+  }
+
+  /**
+   * The tab alongside the board for `file`, among the groups of tabs of the board's window
+   * other than the board's own, sidebars left out: a tab already showing the note; else a
+   * new tab, last of the nearest group; else a new split of the board's tab.
+   */
+  private sideLeaf(file: TFile): WorkspaceLeaf {
+    const ws = this.app.workspace;
+    const board = this.boardLeaf();
+    const win = this.containerEl.win;
+    const from = board?.view.containerEl.getBoundingClientRect() ?? null;
+    const rank = new Map<WorkspaceParent, number>();
+    const leaves: WorkspaceLeaf[] = [];
+    ws.iterateAllLeaves((leaf) => {
+      const root = leaf.getRoot();
+      if (root === ws.leftSplit || root === ws.rightSplit || leaf.view.containerEl.win !== win) return;
+      if (leaf === board || (board && leaf.parent === board.parent)) return;
+      leaves.push(leaf);
+      // A group's place, read from its tab on show: hidden tabs have no box.
+      if (!leaf.view.containerEl.isShown()) return;
+      rank.set(leaf.parent, this.groupRank(leaf.view.containerEl.getBoundingClientRect(), from));
+    });
+    const rankOf = (leaf: WorkspaceLeaf) => rank.get(leaf.parent) ?? Infinity;
+    const showing = leaves.filter((l) => l.view instanceof MarkdownView && l.view.file === file).sort((a, b) => rankOf(a) - rankOf(b))[0];
+    if (showing) return showing;
+    const group = [...rank.entries()].sort((a, b) => a[1] - b[1])[0]?.[0];
+    if (group) {
+      const count = (group as WorkspaceParent & { children?: unknown[] }).children?.length ?? 0;
+      return ws.createLeafInParent(group as unknown as WorkspaceSplit, count);
+    }
     if (board) ws.setActiveLeaf(board, { focus: false });
     return ws.getLeaf("split", "vertical");
   }
 
-  private isOpen(leaf: WorkspaceLeaf): boolean {
-    return this.app.workspace.getLeavesOfType("markdown").includes(leaf);
+  /** A group's distance from the board: those to its right first, the nearest first. */
+  private groupRank(box: DOMRect, from: DOMRect | null): number {
+    if (!from) return 0;
+    if (box.left >= from.right - 1) return box.left - from.right;
+    return 1e6 + Math.hypot(box.left - from.left, box.top - from.top);
   }
 
-  /** The tab alongside where dot-kanban last opened a note, if it is still open. */
-  private openedLeaf(): WorkspaceLeaf | null {
-    if (!opened || !this.isOpen(opened) || opened.view.containerEl.contains(this.containerEl)) return null;
-    return opened;
+  /** The tab of the note this board is in. */
+  private boardLeaf(): WorkspaceLeaf | null {
+    return this.app.workspace.getLeavesOfType("markdown").find((l) => l.view.containerEl.contains(this.containerEl)) ?? null;
   }
 
   private focus(id: string) {
@@ -1020,7 +1061,8 @@ export class TikBoard extends MarkdownRenderChild {
 
   /**
    * « Add »: asks for a task, with the Tasks dialog when Tasks is there, and writes it at
-   * the end of the note the block names, created if missing. Undone like any other write.
+   * the end of the note the block names (at the top of its tasks with `| top`), created if
+   * missing, then shows it in the tab alongside. Undone like any other write.
    */
   private async addTask() {
     const path = this.addPath();
@@ -1036,7 +1078,8 @@ export class TikBoard extends MarkdownRenderChild {
     const file = this.fileAt(path);
     if (file) {
       let done: Rewrite | null = null;
-      await this.app.vault.process(file, (data) => (done = appendTask(data, [line])).content);
+      const insert = this.query.addAt === "top" ? prependTask : appendTask;
+      await this.app.vault.process(file, (data) => (done = insert(data, [line])).content);
       rewrite = done!;
     } else {
       const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
@@ -1049,6 +1092,8 @@ export class TikBoard extends MarkdownRenderChild {
     // The new line shows once Obsidian has read the note again, as after an edit.
     this.scheduleRefresh(REFRESH_DELAY);
     this.notify(t("added", { title: parseLine(line)?.description || line, path }));
+    const written = this.fileAt(path);
+    if (written) await this.openAlongside(written, rewrite.line, false, line);
   }
 
   /**

@@ -26,7 +26,7 @@ group by owner
 show client
 # chemins affichés à partir de Projets/ : « Site web.md »
 path root Projets
-# le bouton Ajouter écrit à la fin de cette note
+# le bouton Ajouter écrit à la fin de cette note (| top : en haut)
 add to Projets/Inbox.md
 width 240px
 ```
@@ -47,7 +47,7 @@ width 240px
 | `group by x \| order …` | Ordre des rangées : `alphanumeric`, `reverse`, ou une liste de valeurs, voir [ordre des rangées](#ordre-des-rangées) | `alphanumeric` |
 | `group by x \| show empty` | Aussi les rangées sans carte : celles que `order` nomme, chaque priorité, voir [ordre des rangées](#ordre-des-rangées) | seulement les rangées qui ont des cartes |
 | `show a, b` · `hide a, b` | Éléments des cartes, voir [ce qu'affiche une carte](#ce-quaffiche-une-carte) | `priority, due, subtasks, owner, path` |
-| `add to Dossier/Note.md` | Note à la fin de laquelle le bouton **Ajouter** écrit les nouvelles tâches, voir [la barre d'outils](#la-barre-doutils) : chemin dans le vault, `.md` facultatif, `/` au début indifférent. Sans note : erreur. Si plusieurs lignes, la dernière l'emporte. Sans effet sur un [tableau de notes](#tableau-de-notes) | pas de bouton **Ajouter** |
+| `add to Dossier/Note.md` | Note à la fin de laquelle le bouton **Ajouter** écrit les nouvelles tâches, voir [la barre d'outils](#la-barre-doutils) : chemin dans le vault, `.md` facultatif, `/` au début indifférent. `\| top` : avant la première tâche de la note ; `\| bottom` : à la fin. Sans note, ou avec une autre option : erreur. Si plusieurs lignes, la dernière l'emporte. Sans effet sur un [tableau de notes](#tableau-de-notes) | pas de bouton **Ajouter** |
 | `width 200px` | Largeur minimale d'une colonne ; largeur exacte d'une colonne seule, qui ne s'étire pas | `240px` |
 | `path root dossier` | Dossier à partir duquel le chemin des notes est affiché, voir [le chemin affiché](#le-chemin-affiché). Un ou plusieurs segments (`Clients/ACME`), `/` au début ou à la fin indifférent. Sans dossier : erreur. Si plusieurs lignes, la dernière l'emporte. Ce n'est pas un filtre | chemin dans le vault |
 | Un filtre | Ne garder que les tâches qui le vérifient. Plusieurs lignes : toutes doivent l'être | tout le vault |
@@ -240,7 +240,10 @@ la note est ouverte.
 
 **Ajouter** crée une tâche et l'écrit **à la fin de la note que le bloc nomme**
 (`add to Projets/Inbox.md` : chemin dans le vault, `.md` facultatif), créée avec
-ses dossiers si elle n'existe pas. Chaque tableau a ainsi sa note. Avec Tasks, sa fenêtre de création
+ses dossiers si elle n'existe pas. Avec `add to Projets/Inbox.md | top`, la tâche s'écrit
+juste avant la première tâche non indentée de la note (hors propriétés et blocs de code),
+à la fin si la note n'en a pas. La note s'ouvre ensuite à côté du tableau, curseur sur la
+nouvelle tâche, comme après un clic sur sa carte. Chaque tableau a ainsi sa note. Avec Tasks, sa fenêtre de création
 s'ouvre : description, priorité, dates, statut, comme dans Tasks. Sans Tasks, une fenêtre
 demande la description ; la tâche prend la coche de la première colonne qui n'est ni
 `[x]` ni `[-]`. **Annuler** retire la ligne, si elle n'a pas changé depuis. Sans ligne
@@ -260,8 +263,8 @@ déborde.
 | Glisser une carte de note | La propriété `columns by` (ou celle du groupe) écrite dans les propriétés de la note, voir [tableau de notes](#tableau-de-notes) |
 | Glisser vers le haut ou le bas | Dans une colonne triée d'abord par `priority` (le défaut), une bande par priorité apparaît pendant le glisser : 🔺 la plus haute … aucune … ⏬ la plus basse. Déposer dans une bande écrit sa priorité ; l'emplacement l'annonce quand elle change. Se combine avec un changement de colonne ou de groupe. Ailleurs, et dans sa propre bande, rien : l'ordre est calculé |
 | Clic sur la coche | `[x]` et ✅, ou `[ ]` depuis `[x]` |
-| Clic droit, ou `⋯` | Déplacer vers…, priorité, échéance (aujourd'hui, demain, dans une semaine, retirer), éditer avec Tasks, **Ouvrir la note à côté** (dans un onglet à côté du tableau, le même à chaque fois tant qu'il reste ouvert) |
-| Clic sur la carte | La sélectionne ; si une note est ouverte à côté, y montre sa tâche. Avec `Ctrl`/`Cmd`, ouvre la note à côté |
+| Clic droit, ou `⋯` | Déplacer vers…, priorité, échéance (aujourd'hui, demain, dans une semaine, retirer), éditer avec Tasks, **Ouvrir la note à côté**, le focus allant à la note |
+| Clic sur la carte | La sélectionne et ouvre sa note à côté du tableau, curseur sur la tâche ; le focus reste sur le tableau. À côté, dans la fenêtre du tableau, hors barres latérales : un onglet qui montre déjà la note, dans un autre groupe d'onglets que celui du tableau, est affiché ; sinon la note s'ajoute en dernier onglet du groupe le plus proche à droite du tableau, à défaut de l'autre groupe le plus proche ; sans autre groupe, le panneau du tableau se partage et la note s'ouvre à droite. Les autres fenêtres ne sont pas touchées |
 | `Ctrl+Z` dans le tableau, ou **Annuler** | Défait la dernière écriture, si la ligne n'a pas changé depuis |
 | Clavier | Flèches entre les cartes, `Espace` prend la carte, `←` `→` choisissent la colonne, `Espace` dépose, `Échap` renonce, `Entrée` ouvre la note à côté |
 

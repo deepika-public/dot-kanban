@@ -6,6 +6,7 @@ import {
   locateTask,
   normalizeTaskText,
   parseLine,
+  prependTask,
   revertRewrite,
   rewriteTask,
   setDate,
@@ -170,6 +171,18 @@ describe("finding a task again", () => {
       expect(revertRewrite(done.content, done)).toBe(content);
     }
     expect(appendTask("# Inbox", ["- [ ] new"]).content).toBe("# Inbox\n- [ ] new");
+  });
+
+  it("adds a task before the note's first task, past properties and code blocks, and undoes it", () => {
+    const content = "---\ntags: [- [ ] no]\n---\n# Inbox\n```\n- [ ] code\n```\nText\n  - [ ] indented\n- [ ] first\n- [ ] second\n";
+    const done = prependTask(content, ["- [ ] new"]);
+    expect(done.content).toBe(content.replace("- [ ] first", "- [ ] new\n- [ ] first"));
+    expect(done.content.split("\n")[done.line]).toBe("- [ ] new");
+    expect(revertRewrite(done.content, done)).toBe(content);
+    expect(prependTask("# Inbox\r\n- [ ] a\r\n", ["- [ ] new"]).content).toBe("# Inbox\r\n- [ ] new\r\n- [ ] a\r\n");
+    // Without a task, at the end.
+    expect(prependTask("# Inbox\n", ["- [ ] new"]).content).toBe("# Inbox\n- [ ] new\n");
+    expect(prependTask("", ["- [ ] new"]).content).toBe("- [ ] new");
   });
 
   it("makes a task line of a description or of the line Tasks writes", () => {

@@ -381,6 +381,33 @@ export function appendTask(content: string, lines: readonly string[]): Rewrite {
   return { content: head + lines.join(eol) + (ended ? eol : ""), line, before: [], after: [...lines] };
 }
 
+/**
+ * Adds `lines` just before the note's first task that is not indented, out of the
+ * properties and of code blocks: the top of its list of tasks. A note without one gets them
+ * at its end. Line endings kept; `revertRewrite` takes them out again.
+ */
+export function prependTask(content: string, lines: readonly string[]): Rewrite {
+  const { bare } = splitLines(content);
+  let fence: string | null = null;
+  let i = 0;
+  if (bare[0] === "---") {
+    const end = bare.indexOf("---", 1);
+    if (end > 0) i = end + 1;
+  }
+  for (; i < bare.length; i++) {
+    const marker = bare[i].match(/^\s*(`{3,}|~{3,})/)?.[1];
+    if (marker) {
+      if (fence === null) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+      continue;
+    }
+    if (fence === null && isTaskLine(bare[i]) && !/^\s/.test(bare[i])) {
+      return { content: replaceLines(content, i, 0, lines), line: i, before: [], after: [...lines] };
+    }
+  }
+  return appendTask(content, lines);
+}
+
 /** A task line as written in a note: `- [ ] text`, a list marker and a checkbox added if missing. */
 export function taskLine(text: string, symbol = " "): string {
   const line = text.replace(/\r?\n[\s\S]*$/, "").trim();

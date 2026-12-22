@@ -205,8 +205,11 @@ try {
   console.log("PASS: keyboard move.");
 
   // A recurring task waits for Tasks; with Tasks, the next occurrence is written.
+  // Reading view can draw the note again meanwhile: the card is looked for until it is there.
+  const clickCheck = (title) =>
+    until(() => dev.eval(`(()=>{const b=window.__k.card(${JSON.stringify(title)})?.querySelector('.dot-kanban-check');b?.click();return !!b})()`), 10000, `the check of ${title}`);
   const before = read("Projects/Alpha.md");
-  await dev.eval(`window.__k.card('Water plants').querySelector('.dot-kanban-check').click(), true`);
+  await clickCheck("Water plants");
   await until(() => dev.eval(`window.__k.notices().some(n=>n.includes('🔁'))`), 5000, "recurring notice");
   await sleep(300);
   assert.equal(read("Projects/Alpha.md"), before);
@@ -214,7 +217,7 @@ try {
   await until(() => dev.eval(`!!app.plugins.plugins['${TASKS_ID}']?.apiV1`), 15000, "Tasks API");
   // Tasks read the suggested statuses: its cycle goes from [ ] to [<].
   assert.equal(await dev.eval(`app.plugins.plugins['${TASKS_ID}'].apiV1.executeToggleTaskDoneCommand('- [ ] a', 'a.md')`), "- [<] a");
-  await dev.eval(`window.__k.card('Water plants').querySelector('.dot-kanban-check').click(), true`);
+  await clickCheck("Water plants");
   await until(() => /- \[ \] Water plants 🔁 every week 📅 2026-01-12\n- \[x\] Water plants 🔁 every week 📅 2026-01-05 ✅ \d{4}-\d{2}-\d{2}\n/.test(read("Projects/Alpha.md")), 10000, "recurrence written by Tasks");
   console.log("PASS: recurring tasks: refused without Tasks, next occurrence with it, through Tasks' cycle.");
 
@@ -268,35 +271,102 @@ try {
   assert.deepEqual((await columns())["to-do"], ["Crlf task [owner:: Carol]"]);
   await dev.eval(`(()=>{const i=window.__k.board().querySelector('.dot-kanban-search input');i.value='';i.dispatchEvent(new Event('input'));return true})()`);
   await until(async () => (await columns())["to-do"]?.length > 1, 5000, "the search cleared");
-  console.log("PASS: search.");
-
-  // A click only selects the card while no note is open alongside; right click › Open the
-  // note alongside opens it in a split next to the board, cursor on the task; then a click
-  // on another card shows its task there; Ctrl+click reuses that split.
-  const leaves = () =>
-    dev.eval(`app.workspace.getLeavesOfType('markdown').map((l)=>l.view.file?.path)`);
-  await dev.eval(`window.__k.card('Old done').querySelector('.dot-kanban-card-source').click(), true`);
+  // A card selected before keeps the focus no more once the search has it: each redraw
+  // after a keystroke leaves the focus in the search.
+  await dev.eval(`(()=>{window.__k.card('Old done').focus();const i=window.__k.board().querySelector('.dot-kanban-search input');i.focus();
+    i.value='o';i.dispatchEvent(new Event('input'));return true})()`);
   await sleep(500);
-  assert.ok(!(await leaves()).includes("Projects/Alpha.md"), "a click opens nothing");
-  assert.ok(await dev.eval(`window.__k.card('Old done').classList.contains('is-focused')`), "a click selects the card");
-  await dev.eval(`(()=>{const c=window.__k.card('Old done');const r=c.getBoundingClientRect();
-    c.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:r.left+20,clientY:r.top+10}));return true})()`);
-  await until(() => item("/^(Ouvrir la note à côté|Open the note alongside)$/"), 5000, "the Open item");
-  const alongside = () =>
-    dev.eval(`(()=>{const l=app.workspace.getLeavesOfType('markdown').find(l=>l.view.file?.path==='Projects/Alpha.md');
+  assert.ok(await dev.eval(`document.activeElement===window.__k.board().querySelector('.dot-kanban-search input')`), "the search keeps the focus");
+  await dev.eval(`(()=>{const i=window.__k.board().querySelector('.dot-kanban-search input');i.value='';i.dispatchEvent(new Event('input'));i.blur();return true})()`);
+  await until(async () => (await columns())["to-do"]?.length > 1, 5000, "the search cleared");
+  console.log("PASS: search, the focus kept while typing.");
+
+  // A click selects the card and opens its note in a split next to the board, cursor on the
+  // task, the focus kept on the board; a click on another card shows its task there, as
+  // Ctrl+click and right click › Open the note alongside do.
+  const alongside = (path = "Projects/Alpha.md") =>
+    dev.eval(`(()=>{const l=app.workspace.getLeavesOfType('markdown').find(l=>l.view.file?.path==='${path}');
       return l && {line:l.view.editor.getCursor().line,board:!!window.__k.board(),leaves:app.workspace.getLeavesOfType('markdown').length}})()`);
-  await until(async () => (await alongside())?.line === lineOf("Old done"), 5000, "the cursor on the task").catch(() => {});
+  const boardActive = () => dev.eval(`app.workspace.getActiveFile()?.path === 'Board.md'`);
+  const closeAlongside = async () => {
+    await dev.eval(`app.workspace.getLeavesOfType('markdown').filter((l)=>l.view.file?.path!=='Board.md').forEach((l)=>l.detach()), true`);
+    // A closed window leaves the main one behind: it draws again once in front.
+    await dev.call("Page.bringToFront").catch(() => {});
+    await openBoard();
+    await until(() => dev.eval(`!!window.__k.board()`), 10000, "the board again");
+  };
+  await dev.eval(`window.__k.card('Old done').querySelector('.dot-kanban-card-source').click(), true`);
+  // Splitting the pane draws the board's note again: the board is awaited.
+  await until(async () => JSON.stringify(await alongside()) === JSON.stringify({ line: lineOf("Old done"), board: true, leaves: 2 }), 5000, "the cursor on the task").catch(() => {});
   assert.deepEqual(await alongside(), { line: lineOf("Old done"), board: true, leaves: 2 });
+  assert.ok(await dev.eval(`window.__k.card('Old done').classList.contains('is-focused')`), "a click selects the card");
+  await until(boardActive, 3000, "the focus stays on the board");
   await dev.eval(`window.__k.card('Ask the client').querySelector('.dot-kanban-card-source').click(), true`);
   await until(async () => (await alongside())?.line === lineOf("Ask the client"), 5000, "the note following the click");
   await dev.eval(`window.__k.card('Build the thing').querySelector('.dot-kanban-card-source').dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true,metaKey:true})), true`);
   await until(async () => (await alongside())?.line === lineOf("Build the thing"), 5000, "Ctrl+click in the same split");
+  await dev.eval(`(()=>{const c=window.__k.card('Old done');const r=c.getBoundingClientRect();
+    c.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:r.left+20,clientY:r.top+10}));return true})()`);
+  await until(() => item("/^(Ouvrir la note à côté|Open the note alongside)$/"), 5000, "the Open item");
+  await until(async () => (await alongside())?.line === lineOf("Old done"), 5000, "Open the note alongside");
   assert.equal((await alongside()).leaves, 2, "one note alongside, reused");
-  console.log("PASS: click selects, then follows alongside; Open the note alongside; Ctrl+click reuses the split.");
+  console.log("PASS: a click opens the note alongside, then follows; Ctrl+click; Open the note alongside; the same split.");
+
+  // A group of tabs already open next to the board: a card's note is added there as its last
+  // tab, the note shown before kept; a tab already showing the note is shown again.
+  await closeAlongside();
+  await dev.eval(`(async()=>{const board=app.workspace.getLeavesOfType('markdown').find((l)=>l.view.file?.path==='Board.md');const l=app.workspace.getLeaf('split','vertical');
+    await l.openFile(app.vault.getAbstractFileByPath('Narrow.md'),{active:false});app.workspace.setActiveLeaf(board,{focus:true});return true})()`);
+  await until(() => dev.eval(`app.workspace.getLeavesOfType('markdown').length===2 && !!window.__k.board()`), 5000, "a note next to the board");
+  const tabs = () => dev.eval(`(()=>{const n=app.workspace.getLeavesOfType('markdown').find((l)=>l.view.file?.path==='Narrow.md');
+    return n.parent.children.map((l)=>[l.view.file?.path,l.view.containerEl.isShown()])})()`);
+  await dev.eval(`window.__k.card('Old done').querySelector('.dot-kanban-card-source').click(), true`);
+  await until(async () => (await alongside())?.line === lineOf("Old done"), 5000, "the task in a new last tab");
+  assert.deepEqual(await tabs(), [["Narrow.md", false], ["Projects/Alpha.md", true]], "added as the last tab, shown");
+  await until(boardActive, 3000, "the focus stays on the board");
+  // Narrow shown again: a click on a card of Alpha shows Alpha's tab, no new one.
+  await dev.eval(`(()=>{const n=app.workspace.getLeavesOfType('markdown').find((l)=>l.view.file?.path==='Narrow.md');app.workspace.revealLeaf(n);return true})()`);
+  await until(async () => (await tabs())[0][1], 5000, "Narrow shown");
+  await dev.eval(`window.__k.card('Ask the client').querySelector('.dot-kanban-card-source').click(), true`);
+  await until(async () => (await alongside())?.line === lineOf("Ask the client"), 5000, "the tab already showing the note");
+  assert.deepEqual(await tabs(), [["Narrow.md", false], ["Projects/Alpha.md", true]], "the same tab, shown");
+  console.log("PASS: next to the board, a tab showing the note is reused, else one is added last.");
+
+  // Only a group to the left of the board: the note goes there. With one to the right too,
+  // the right one is taken.
+  const groupOf = (path) => dev.eval(`(()=>{const l=app.workspace.getLeavesOfType('markdown').find((l)=>l.view.file?.path==='${path}');
+    return l.parent.children.map((c)=>c.view.file?.path)})()`);
+  const splitBoard = (path, before) => dev.eval(`(async()=>{const board=app.workspace.getLeavesOfType('markdown').find((l)=>l.view.file?.path==='Board.md');
+    const l=app.workspace.createLeafBySplit(board,'vertical',${before});await l.openFile(app.vault.getAbstractFileByPath('${path}'),{active:false});
+    app.workspace.setActiveLeaf(board,{focus:true});return true})()`);
+  await closeAlongside();
+  await splitBoard("Narrow.md", true);
+  await until(() => dev.eval(`app.workspace.getLeavesOfType('markdown').length===2 && !!window.__k.board()`), 5000, "a note left of the board");
+  await dev.eval(`window.__k.card('Old done').querySelector('.dot-kanban-card-source').click(), true`);
+  await until(async () => (await alongside())?.line === lineOf("Old done"), 5000, "the task in the group on the left");
+  assert.deepEqual(await groupOf("Projects/Alpha.md"), ["Narrow.md", "Projects/Alpha.md"], "added to the group on the left");
+  // Projects/Windows.md is kept out of the editor: Obsidian would save it with LF endings.
+  await closeAlongside();
+  await splitBoard("Narrow.md", true);
+  await splitBoard("Wide.md", false);
+  await until(() => dev.eval(`app.workspace.getLeavesOfType('markdown').length===3 && !!window.__k.board()`), 5000, "notes left and right of the board");
+  await dev.eval(`window.__k.card('Old done').querySelector('.dot-kanban-card-source').click(), true`);
+  await until(async () => (await alongside())?.line === lineOf("Old done"), 5000, "the task in the group on the right");
+  assert.deepEqual(await groupOf("Projects/Alpha.md"), ["Wide.md", "Projects/Alpha.md"], "the group on the right first");
+  console.log("PASS: the group to the right of the board first, else the one to its left.");
+
+  // A note in another window is no tab alongside: the board's own window gets a split.
+  await closeAlongside();
+  await dev.eval(`(async()=>{const board=app.workspace.getLeavesOfType('markdown').find((l)=>l.view.file?.path==='Board.md');
+    const l=app.workspace.openPopoutLeaf();await l.openFile(app.vault.getAbstractFileByPath('Projects/Alpha.md'),{active:false});
+    app.workspace.setActiveLeaf(board,{focus:true});return true})()`);
+  await until(() => dev.eval(`app.workspace.getLeavesOfType('markdown').length===2 && !!window.__k.board()`), 10000, "a note in another window");
+  await dev.eval(`window.__k.card('Old done').querySelector('.dot-kanban-card-source').click(), true`);
+  await until(() => dev.eval(`app.workspace.getLeavesOfType('markdown').filter((l)=>l.view.file?.path==='Projects/Alpha.md'&&l.view.containerEl.win===window).length===1`), 5000, "the note in the board's window");
+  assert.equal(await dev.eval(`app.workspace.getLeavesOfType('markdown').length`), 3, "a split in the board's window, the other window left alone");
+  console.log("PASS: another window is left alone.");
   // Back to the board alone: close the notes the gestures opened.
-  await dev.eval(`app.workspace.getLeavesOfType('markdown').filter((l)=>l.view.file?.path!=='Board.md').forEach((l)=>l.detach()), true`);
-  await openBoard();
-  await until(() => dev.eval(`!!window.__k.board()`), 10000, "the board again");
+  await closeAlongside();
 
   // A wide board scrolls from a bar above it too; a narrow one shows none.
   const topBar = (i = 0) =>
@@ -346,11 +416,25 @@ try {
   await dev.eval(`(()=>{const i=document.querySelector('.dot-kanban-new-task input');i.value='Typed task';i.dispatchEvent(new Event('input'));
     document.querySelector('.dot-kanban-new-task button').click();return true})()`);
   await until(() => read("Inbox/New.md") === "- [ ] From Tasks 📅 2026-12-01\n- [ ] Typed task", 10000, "the typed task at the end");
+  // The note is shown alongside, cursor on the new task, the focus kept on the board.
+  await until(async () => (await alongside("Inbox/New.md"))?.line === 1, 5000, "the new task shown alongside");
+  await until(boardActive, 3000, "the focus stays on the board after Add");
   // The notice comes just after the write: Undo is the one of this task.
   await until(async () => (await dev.eval(`window.__k.notices()`)).at(-1)?.includes("Typed task"), 5000, "the notice of the typed task");
   await clickUndo();
   await until(() => read("Inbox/New.md") === "- [ ] From Tasks 📅 2026-12-01", 10000, "Undo of an added task");
-  console.log("PASS: Add, with Tasks' dialog or a description, at the end of the note the block names; no button without it; Undo.");
+  // `| top`: before the first task of the note.
+  writeFileSync(join(vault, "Board.md"), read("Board.md").replace("add to Inbox/New\n", "add to Inbox/New | top\n"));
+  await until(() => dev.eval(`/au début|at the top/.test(window.__k.board()?.querySelector('.dot-kanban-add')?.getAttribute('aria-label') ?? '')`), 10000, "the board with | top");
+  await clickAdd();
+  await until(() => dev.eval(`!!document.querySelector('.dot-kanban-new-task input')`), 5000, "the description dialog");
+  await dev.eval(`(()=>{const i=document.querySelector('.dot-kanban-new-task input');i.value='Top task';i.dispatchEvent(new Event('input'));
+    document.querySelector('.dot-kanban-new-task button').click();return true})()`);
+  await until(() => read("Inbox/New.md") === "- [ ] Top task\n- [ ] From Tasks 📅 2026-12-01", 10000, "the typed task at the top");
+  await until(async () => (await alongside("Inbox/New.md"))?.line === 0, 5000, "the top task shown alongside");
+  writeFileSync(join(vault, "Board.md"), read("Board.md").replace("add to Inbox/New | top\n", "add to Inbox/New\n"));
+  await closeAlongside();
+  console.log("PASS: Add, with Tasks' dialog or a description, at the end of the note the block names, or at the top; shown alongside; no button without it; Undo.");
 
   // Renaming a note keeps its cards writable.
   await dev.eval(`app.fileManager.renameFile(app.vault.getAbstractFileByPath('Projects/Windows.md'),'Projects/Renamed.md').then(()=>true)`);
